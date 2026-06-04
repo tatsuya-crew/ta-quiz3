@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>クイズアプリ</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; line-height: 1.6; max-width: 600px; margin: auto; }
+        .option-btn { display: block; width: 100%; padding: 15px; margin: 10px 0; border: 1px solid #ccc; border-radius: 8px; cursor: pointer; }
+        .selected { background-color: #d1e7dd; }
+        
+        /* ボタンと結果表示エリアのスタイルを追加 */
+        #submit-btn, #next-btn { display: block; width: 100%; padding: 12px; font-size: 16px; border: none; border-radius: 8px; cursor: pointer; margin-top: 20px; }
+        #submit-btn { background-color: #0d6efd; color: white; }
+        #next-btn { background-color: #198754; color: white; }
+        
+        #result-container { margin-top: 20px; padding: 15px; border-radius: 8px; border: 1px solid #ccc; display: none; }
+        .correct { background-color: #d1e7dd; border-color: #a3cfbb; color: #0f5132; }
+        .incorrect { background-color: #f8d7da; border-color: #f5c2c7; color: #842029; }
+        .explanation { margin-top: 10px; font-size: 14px; border-top: 1px solid #ccc; padding-top: 10px; color: #333; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+<div id="quiz-container">
+    <h2 id="question">読み込み中...</h2>
+    <div id="options"></div>
+    <button id="submit-btn" onclick="checkAnswer()">回答送信</button>
+    
+    <div id="result-container">
+        <h3 id="result-status"></h3>
+        <p id="correct-answer"></p>
+        <div id="explanation" class="explanation"></div>
+        <button id="next-btn" onclick="nextQuestion()">次の問題へ</button>
+    </div>
+</div>
+
+<script>
+    let questions = [];
+    let currentIdx = 0;
+    let selected = [];
+
+    // JSONファイルを読み込む
+    fetch('questions.json')
+        .then(res => res.json())
+        .then(data => { 
+            // ① 読み込み時に問題をランダムにシャッフル
+            questions = shuffleArray(data); 
+            loadQuestion(); 
+        });
+
+    // ① 配列をランダムに並び替える関数 (Fisher-Yatesシャッフル)
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    function loadQuestion() {
+        // 次の問題に移る際、結果画面を隠して送信ボタンを再表示
+        document.getElementById('result-container').style.display = 'none';
+        document.getElementById('submit-btn').style.display = 'block';
+        
+        const q = questions[currentIdx];
+        // 何問目か分かりやすいようにインデックスを表示
+        document.getElementById('question').innerText = `第 ${currentIdx + 1} 問: ${q.q}`;
+        const optionsDiv = document.getElementById('options');
+        optionsDiv.innerHTML = '';
+        selected = []; // 選択状態の初期化
+        
+        q.o.forEach((opt, i) => {
+            const btn = document.createElement('div');
+            btn.className = 'option-btn';
+            btn.innerText = opt;
+            btn.onclick = () => {
+                // すでに回答送信した後は選択を変更できないように制御
+                if (document.getElementById('result-container').style.display === 'block') return;
+                
+                btn.classList.toggle('selected');
+                if(selected.includes(i)) selected = selected.filter(x => x !== i);
+                else selected.push(i);
+            };
+            optionsDiv.appendChild(btn);
+        });
+    }
+
+    function checkAnswer() {
+        const q = questions[currentIdx];
+        const isCorrect = selected.length === q.a.length && selected.every(val => q.a.includes(val));
+        
+        const resultContainer = document.getElementById('result-container');
+        const resultStatus = document.getElementById('result-status');
+        const correctAnswer = document.getElementById('correct-answer');
+        const explanationDiv = document.getElementById('explanation');
+        const submitBtn = document.getElementById('submit-btn');
+
+        // 回答送信ボタンを隠す
+        submitBtn.style.display = 'none';
+
+        // ③ alertを使用せず、HTML要素のクラスを切り替えて正誤を表現
+        if (isCorrect) {
+            resultStatus.innerText = "正解！";
+            resultContainer.className = "correct";
+            correctAnswer.innerText = "";
+        } else {
+            resultStatus.innerText = "不正解...";
+            resultContainer.className = "incorrect";
+            correctAnswer.innerText = "正解は: " + q.a.map(i => q.o[i]).join(', ');
+        }
+
+        // ② JSONから解説（ex）を取得して表示（データがない場合のフォールバック付き）
+        explanationDiv.innerText = q.ex ? q.ex : "解説はありません。";
+        
+        // 結果エリアを表示
+        resultContainer.style.display = 'block';
+    }
+
+    // 「次の問題へ」ボタンが押されたときの処理
+    function nextQuestion() {
+        currentIdx++;
+        if(currentIdx < questions.length) { 
+            loadQuestion(); 
+        } else { 
+            // 終了時もalertを使わず画面書き換えで対応
+            document.getElementById('quiz-container').innerHTML = "<h2>すべての問題が終了しました！お疲れ様でした。</h2>";
+        }
+    }
+</script>
+</body>
+</html>
